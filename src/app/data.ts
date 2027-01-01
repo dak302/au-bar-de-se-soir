@@ -18,6 +18,20 @@ export const store = {
   },
 };
 
+/**
+ * GitHub write token: kept in memory ONLY — never in localStorage.
+ * It dies when the tab/page closes, so a malicious script or a compromised
+ * dependency cannot read it out of storage, and it never lingers on a shared
+ * device. Price: the key is re-entered once per session. That is the right
+ * trade-off for a token that can commit to the repo.
+ */
+let ghToken: string | null = null;
+export const tokenStore = {
+  get: () => ghToken,
+  set: (v: string) => { ghToken = v; },
+  del: () => { ghToken = null; },
+};
+
 /** Ingredients a cocktail still lacks (cat:gin = any available gin). */
 export function missing(c: Cocktail, ings: Ingredient[]) {
   return (c.ingredients || []).filter((r) => {

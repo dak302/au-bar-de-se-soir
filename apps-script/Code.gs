@@ -126,10 +126,25 @@ function getGuestbook() {
   return guestbook_();
 }
 
-function addGuestMessage(nom, message) {
+function addGuestMessage(nom, message, hp) {
+  // Honeypot: real visitors never fill the hidden "website" field. If it is set,
+  // this is a bot — pretend everything went fine but store nothing.
+  if (String(hp || '').trim() !== '') return guestbook_();
+
   const n = String(nom || '').trim().slice(0, 40);
   const m = String(message || '').trim().slice(0, 500);
   if (!m) throw new Error('EMPTY');
+
+  // Drive-by spam almost always carries a link — refuse messages with URLs.
+  if (/https?:\/\/|www\.|\[url|<a\s/i.test(m)) throw new Error('NO_LINKS');
+
+  // Rate limit: cap total posts in a rolling 60s window to stop floods,
+  // while still allowing a lively party (no per-visitor IP is available here).
+  const cache = CacheService.getScriptCache();
+  const count = Number(cache.get('gb_rate') || '0') + 1;
+  if (count > 20) throw new Error('RATE_LIMIT');
+  cache.put('gb_rate', String(count), 60);
+
   return withLock_(() => {
     const rows = read_();
     rows.push({
@@ -141,10 +156,20 @@ function addGuestMessage(nom, message) {
   });
 }
 
+// Constant-time string compare, so a wrong admin code cannot be guessed char by
+// char from how long the check takes.
+function safeEqual_(a, b) {
+  a = String(a); b = String(b);
+  if (a.length !== b.length) return false;
+  var diff = 0;
+  for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 function deleteGuestMessage(code, id) {
   const real = String(PropertiesService.getScriptProperties().getProperty('ADMIN_CODE') || '').trim();
   if (!real) throw new Error('ADMIN_CODE manquant dans les Propriétés du script');
-  if (String(code) !== real) throw new Error('Code incorrect');
+  if (!safeEqual_(code, real)) throw new Error('Code incorrect');
   return withLock_(() => {
     write_(read_().filter(x => x.id !== id).map(r => Object.assign({}, r, { date: asText_(r.date) })));
     return guestbook_();

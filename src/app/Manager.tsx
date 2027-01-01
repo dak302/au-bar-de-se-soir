@@ -2,7 +2,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { CocktailPourStage, type CocktailGarnish, type CocktailVessel } from "@/components/ui/cocktail-pour";
 import { CODE_HASH, GB_URL } from "./config";
-import { byOrder, clone, DEFAULT_COLOUR, missing, newId, photoUrl, sha256, store, toPourItem } from "./data";
+import { byOrder, clone, DEFAULT_COLOUR, missing, newId, photoUrl, sha256, tokenStore, toPourItem } from "./data";
 import { canPush, deleteFile, GitHubError, loadDb, putDb, putPhoto } from "./github";
 import { ideaIngredients, loadIdeas, matchIdea, type CdbDrink } from "./ideas";
 import { gbCall } from "./guestbook";
@@ -77,7 +77,7 @@ function Login({ store: s, errorText }: { store: Store; errorText: string }) {
   const [key, setKey] = React.useState("");
   const [err, setErr] = React.useState("");
   const [shake, setShake] = React.useState(0);
-  const saved = store.get("gh_token");
+  const saved = tokenStore.get();
   const [needKey, setNeedKey] = React.useState(!saved);
 
   const submit = async () => {
@@ -97,13 +97,13 @@ function Login({ store: s, errorText }: { store: Store; errorText: string }) {
       } catch (e) {
         return setErr(errMsg(e));
       }
-      store.set("gh_token", token);
+      tokenStore.set(token);
     }
     try {
       await s.open({ token, code: code.trim() });
     } catch (e) {
       if (e instanceof GitHubError && e.status === 401) {
-        store.del("gh_token");
+        tokenStore.del();
         setNeedKey(true);
         return setErr("Clé GitHub refusée ou expirée. Colle une nouvelle clé.");
       }
@@ -121,7 +121,7 @@ function Login({ store: s, errorText }: { store: Store; errorText: string }) {
         </div>
         {needKey && (
           <div className="field">
-            <label htmlFor="ghkey">Clé GitHub (une seule fois sur cet appareil)</label>
+            <label htmlFor="ghkey">Clé GitHub (gardée en mémoire le temps de la session)</label>
             <input className="input" id="ghkey" type="password" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="github_pat_…" value={key} onChange={(e) => setKey(e.target.value)} />
           </div>
         )}
@@ -330,11 +330,11 @@ export function Manager({ store: s, gb, setGb, onExit, errorText }: {
       <button className="logout" onClick={() => { s.close(); onExit(); }}>Quitter le Manager</button>
       <button className={cn("logout", armed === "forget" && "armed")} style={{ marginTop: 0 }} onClick={() => {
         if (!arm("forget")) return;
-        store.del("gh_token");
+        tokenStore.del();
         s.close();
         onExit();
         toast("Clé oubliée");
-      }}>{armed === "forget" ? "Sûr ? Touche encore" : "Oublier la clé GitHub de cet appareil"}</button>
+      }}>{armed === "forget" ? "Sûr ? Touche encore" : "Oublier la clé GitHub maintenant"}</button>
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; onFile(f); }} />
       {createPortal(
         <Sheet open={sheetOpen} onClose={closeSheet}>

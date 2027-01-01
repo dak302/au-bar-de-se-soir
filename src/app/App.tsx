@@ -229,6 +229,7 @@ function GuestbookView({ lang, t, gb, setGb }: { lang: Lang; t: (k: string) => s
   const [loaded, setLoaded] = React.useState(false);
   const [nom, setNom] = React.useState("");
   const [msg, setMsg] = React.useState("");
+  const [hp, setHp] = React.useState(""); // honeypot: invisible to humans, bots fill it
   const [out, setOut] = React.useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = React.useState(false);
   React.useEffect(() => {
@@ -247,13 +248,18 @@ function GuestbookView({ lang, t, gb, setGb }: { lang: Lang; t: (k: string) => s
         if (!msg.trim()) return setOut({ ok: false, text: t("gbEmpty") });
         setBusy(true);
         try {
-          setGb(await gbCall<GuestMessage[]>("addGuestMessage", nom, msg.trim()));
-          setNom(""); setMsg(""); setOut({ ok: true, text: t("thanks") });
+          setGb(await gbCall<GuestMessage[]>("addGuestMessage", nom, msg.trim(), hp));
+          setNom(""); setMsg(""); setHp(""); setOut({ ok: true, text: t("thanks") });
         } catch { setOut({ ok: false, text: t("error") }); }
         finally { setBusy(false); }
       }}>
         <div className="field"><label htmlFor="gb_nom">{t("gbName")}</label><input className="input" id="gb_nom" maxLength={40} autoComplete="given-name" value={nom} onChange={(e) => setNom(e.target.value)} /></div>
         <div className="field"><label htmlFor="gb_msg">{t("gbMsg")}</label><textarea className="input" id="gb_msg" maxLength={500} value={msg} onChange={(e) => setMsg(e.target.value)} /></div>
+        {/* Honeypot: hidden from people (off-screen, not tabbable, aria-hidden); spam bots fill it and get silently dropped. */}
+        <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1, overflow: "hidden" }}>
+          <label htmlFor="gb_site">Ne pas remplir</label>
+          <input id="gb_site" type="text" name="website" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
+        </div>
         <button className="btn full" type="submit" style={{ marginTop: 16 }} disabled={busy}>{busy ? <span className="spin" /> : t("send")}</button>
         <p className={cn("err", out?.ok && "ok")}>{out?.text}</p>
       </form>
